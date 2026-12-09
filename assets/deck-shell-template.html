@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Presentation Title</title>
+  <style>
+    :root {
+      --bg-viewport: #eef1f6;
+      --slide-bg: #ffffff;
+      --ink-900: #0f172a;
+      --ink-700: #334155;
+      --ink-600: #475569;
+      --ink-500: #64748b;
+      --ink-400: #94a3b8;
+      --line-200: #e2e8f0;
+      --line-300: #cbd5e1;
+      --surface-50: #f8fafc;
+      --surface-100: #f1f5f9;
+
+      /* Semantic Palette (4 Categories + Highlight) */
+      --c-violet: #7c3aed;
+      --c-violet-bg: #f5f3ff;
+      --c-violet-bd: #ddd6fe;
+
+      --c-teal: #0d9488;
+      --c-teal-bg: #f0fdfa;
+      --c-teal-bd: #99f6e4;
+
+      --c-amber: #d97706;
+      --c-amber-bg: #fffbeb;
+      --c-amber-bd: #fde68a;
+
+      --c-blue: #2563eb;
+      --c-blue-bg: #eff6ff;
+      --c-blue-bd: #bfdbfe;
+
+      --c-rose: #e11d48;
+      --c-rose-bg: #fff1f2;
+      --c-rose-bd: #fecdd3;
+
+      --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-viewport);
+      color: var(--ink-900);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    sub { font-size: 0.8em; vertical-align: -0.18em; }
+
+    .svg-math {
+      font-family: Georgia, "Times New Roman", "Cambria Math", serif;
+      font-style: italic;
+    }
+
+    /* 16:9 Stage */
+    .presentation-viewport {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-bottom: 52px;
+    }
+
+    .deck-scaler {
+      position: relative;
+      width: 1280px;
+      height: 720px;
+      transform-origin: center center;
+      flex-shrink: 0;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: 1280px;
+      height: 720px;
+      background: var(--slide-bg);
+      border-radius: 14px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.10), 0 2px 10px rgba(15, 23, 42, 0.05);
+      border: 1px solid rgba(203, 213, 225, 0.7);
+      padding: 34px 46px 28px 46px;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(36px) scale(0.985);
+      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+      will-change: opacity, transform;
+    }
+
+    .slide.from-left { transform: translateX(-36px) scale(0.985); }
+    .slide.exit-left { opacity: 0; transform: translateX(-36px) scale(0.985); z-index: 1; }
+    .slide.exit-right { opacity: 0; transform: translateX(36px) scale(0.985); z-index: 1; }
+    .slide.active { opacity: 1; pointer-events: auto; transform: translateX(0) scale(1); z-index: 2; }
+
+    /* Step-by-Step Reveal Animations */
+    .anim-step {
+      opacity: 0;
+      transform: translateY(16px) scale(0.985);
+      transition: opacity 0.44s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: opacity, transform;
+    }
+    .anim-step.revealed, body.no-anim .anim-step { opacity: 1; transform: translateY(0) scale(1); }
+
+    /* Opacity-only reveal for SVG <g transform="..."> */
+    .anim-svg { opacity: 0; transition: opacity 0.46s cubic-bezier(0.22, 1, 0.36, 1); }
+    .anim-svg.revealed, body.no-anim .anim-svg { opacity: 1; }
+
+    @keyframes dashFlow { to { stroke-dashoffset: -24; } }
+    .slide.active .flow-dash { animation: dashFlow 1.5s linear infinite; }
+    body.no-anim .flow-dash { animation: none; }
+
+    /* Header */
+    .slide-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line-200);
+      margin-bottom: 15px;
+      flex-shrink: 0;
+    }
+    .slide-header-left { display: flex; flex-direction: column; gap: 4px; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-500);
+    }
+    .eyebrow-dot { width: 8px; height: 8px; border-radius: 99px; background: var(--c-blue); display: inline-block; }
+    .slide-title { font-size: 29px; font-weight: 700; color: var(--ink-900); letter-spacing: -0.02em; line-height: 1.2; }
+    .slide-subtitle { font-size: 16px; color: var(--ink-600); margin-top: 2px; line-height: 1.4; }
+    .slide-subtitle strong { color: var(--ink-900); }
+    .slide-badge {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink-500);
+      background: var(--surface-100);
+      border: 1px solid var(--line-200);
+      padding: 5px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+      margin-top: 2px;
+    }
+
+    /* Layout Utilities */
+    .slide-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .diagram-frame {
+      background: var(--surface-50);
+      border: 1px solid var(--line-200);
+      border-radius: 12px;
+      padding: 38px 12px 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .diagram-frame.no-caption { padding: 16px; }
+    .diagram-frame svg { width: 100%; height: 100%; max-width: 100%; max-height: 100%; display: block; }
+    .diagram-caption {
+      position: absolute;
+      top: 8px;
+      left: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--ink-500);
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--line-200);
+      padding: 3px 10px;
+      border-radius: 6px;
+      z-index: 2;
+    }
+    .dual-diagram { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; flex: 1; min-height: 0; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; flex-shrink: 0; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .card { background: var(--surface-50); border: 1px solid var(--line-200); border-radius: 10px; padding: 12px 15px; }
+    .card-white { background: #ffffff; border: 1px solid var(--line-200); border-radius: 10px; padding: 12px 15px; }
+    .card-title { font-size: 15.5px; font-weight: 700; color: var(--ink-900); margin-bottom: 5px; display: flex; align-items: center; gap: 8px; }
+    .card-text { font-size: 13.8px; line-height: 1.5; color: var(--ink-600); }
+    .card-text strong { color: var(--ink-900); font-weight: 600; }
+
+    /* Pills & Card Top Accents */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.45;
+      white-space: nowrap;
+    }
+    .pill-blue   { background: var(--c-blue-bg);   color: var(--c-blue);   border: 1px solid var(--c-blue-bd); }
+    .pill-teal   { background: var(--c-teal-bg);   color: var(--c-teal);   border: 1px solid var(--c-teal-bd); }
+    .pill-violet { background: var(--c-violet-bg); color: var(--c-violet); border: 1px solid var(--c-violet-bd); }
+    .pill-amber  { background: var(--c-amber-bg);  color: var(--c-amber);  border: 1px solid var(--c-amber-bd); }
+    .pill-rose   { background: var(--c-rose-bg);   color: var(--c-rose);   border: 1px solid var(--c-rose-bd); }
+    .pill-slate  { background: var(--surface-100); color: var(--ink-700);  border: 1px solid var(--line-300); }
+
+    .accent-blue   { border-top: 3px solid var(--c-blue); }
+    .accent-teal   { border-top: 3px solid var(--c-teal); }
+    .accent-violet { border-top: 3px solid var(--c-violet); }
+    .accent-amber  { border-top: 3px solid var(--c-amber); }
+    .accent-rose   { border-top: 3px solid var(--c-rose); }
+
+    /* Cover & Two-Column Hero Utilities */
+    .cover-layout { flex: 1; display: grid; grid-template-columns: 0.94fr 1.06fr; gap: 32px; align-items: center; }
+    .cover-title { font-size: 48px; font-weight: 800; line-height: 1.15; letter-spacing: -0.03em; color: var(--ink-900); margin-top: 14px; }
+    .cover-en { font-size: 20px; font-weight: 500; color: var(--c-blue); margin-top: 8px; letter-spacing: -0.01em; }
+    .cover-desc { font-size: 16.5px; line-height: 1.65; color: var(--ink-600); margin-top: 20px; max-width: 490px; }
+    .cover-desc strong { color: var(--ink-900); }
+    .cover-agenda { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; }
+    .cover-meta { margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--line-200); display: flex; align-items: center; gap: 20px; font-size: 13.5px; color: var(--ink-500); }
+
+    /* Comparison Table */
+    .comp-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14.5px; border: 1px solid var(--line-200); border-radius: 12px; overflow: hidden; }
+    .comp-table th { background: var(--surface-100); color: var(--ink-700); font-size: 15px; padding: 13px 14px; font-weight: 700; text-align: center; border-bottom: 1px solid var(--line-200); border-right: 1px solid var(--line-200); }
+    .comp-table th:first-child { text-align: left; width: 15%; }
+    .comp-table th:last-child, .comp-table td:last-child { border-right: none; }
+    .comp-table td { padding: 13px 14px; border-bottom: 1px solid var(--line-200); border-right: 1px solid var(--line-200); color: var(--ink-700); vertical-align: middle; line-height: 1.5; background: #ffffff; text-align: center; }
+    .comp-table td:first-child { text-align: left; font-weight: 700; color: var(--ink-900); background: var(--surface-50); }
+    .comp-table tr:last-child td { border-bottom: none; }
+    .logic-word { font-size: 20px; font-weight: 800; letter-spacing: 0.04em; }
+
+    /* Callout & Progress Bar */
+    .callout-bar { background: var(--surface-50); border: 1px solid var(--line-200); border-left: 4px solid var(--c-blue); border-radius: 8px; padding: 12px 16px; font-size: 15px; color: var(--ink-700); line-height: 1.5; flex-shrink: 0; }
+    .callout-bar strong { color: var(--ink-900); }
+    .slide-footer-bar { position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: var(--surface-100); }
+    .slide-footer-progress { height: 100%; background: linear-gradient(90deg, var(--c-blue), var(--c-teal)); transition: width 0.25s ease; }
+
+    /* Floating Bottom Control Dock */
+    .control-dock {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--line-300);
+      border-radius: 999px;
+      padding: 6px 12px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      z-index: 100;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    body.dock-hidden .control-dock { opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(20px); }
+    body.dock-hidden .presentation-viewport { padding-bottom: 0; }
+
+    .dock-restore-btn {
+      position: fixed;
+      bottom: 12px;
+      right: 16px;
+      z-index: 101;
+      border: 1px solid var(--line-300);
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(8px);
+      color: var(--ink-600);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, color 0.15s ease;
+    }
+    body.dock-hidden .dock-restore-btn { opacity: 0.28; pointer-events: auto; }
+    body.dock-hidden .dock-restore-btn:hover { opacity: 1; color: var(--ink-900); }
+
+    .dock-toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      background: rgba(15, 23, 42, 0.88);
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 999px;
+      z-index: 105;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .dock-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .ctrl-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-700);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .ctrl-btn:hover:not(:disabled) { background: var(--surface-100); color: var(--ink-900); }
+    .ctrl-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .ctrl-btn.active-toggle { background: var(--c-blue-bg); color: var(--c-blue); }
+    .ctrl-sep { width: 1px; height: 16px; background: var(--line-200); }
+    .ctrl-counter { font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--ink-600); min-width: 58px; text-align: center; }
+    .step-dots { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; }
+    .step-dot { width: 6px; height: 6px; border-radius: 99px; background: var(--line-300); transition: background 0.2s ease, transform 0.2s ease; }
+    .step-dot.done { background: var(--c-blue); }
+    .step-dot.next { background: var(--c-teal); transform: scale(1.25); }
+    .kbd-hint { font-family: var(--font-mono); font-size: 11px; color: var(--ink-400); background: var(--surface-50); border: 1px solid var(--line-200); border-radius: 4px; padding: 1px 5px; }
+
+    /* Visual Thumbnail Overview Modal (G) */
+    .overview-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(8px);
+      z-index: 200;
+      display: none;
+      flex-direction: column;
+      padding: 28px 40px;
+      overflow-y: auto;
+    }
+    .overview-overlay.open { display: flex; }
+    .overview-top { display: flex; justify-content: space-between; align-items: center; color: #ffffff; margin-bottom: 22px; max-width: 1400px; width: 100%; margin-inline: auto; }
+    .overview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; max-width: 1400px; width: 100%; margin-inline: auto; padding-bottom: 24px; }
+    .overview-card {
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      padding: 8px 8px 10px 8px;
+      cursor: pointer;
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .overview-card:hover { transform: translateY(-3px); border-color: #60a5fa; background: rgba(255, 255, 255, 0.1); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35); }
+    .overview-card.current { border-color: #2dd4bf; box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.28); }
+    .ov-thumb-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 7px; overflow: hidden; background: #ffffff; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24); }
+    .ov-thumb-wrap .slide {
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 1280px !important;
+      height: 720px !important;
+      display: flex !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: none !important;
+      transform-origin: top left !important;
+      transform: scale(var(--ov-scale, 0.24)) !important;
+      animation: none !important;
+      transition: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      border: none !important;
+    }
+    .ov-thumb-wrap .anim-step { opacity: 1 !important; transform: none !important; transition: none !important; }
+    .ov-thumb-wrap .anim-svg { opacity: 1 !important; transition: none !important; }
+    .ov-meta { display: flex; align-items: center; gap: 8px; padding: 0 4px; min-width: 0; }
+    .ov-num { font-family: var(--font-mono); font-size: 11.5px; font-weight: 700; color: #93c5fd; background: rgba(59, 130, 246, 0.18); border: 1px solid rgba(96, 165, 250, 0.3); border-radius: 5px; padding: 1px 6px; flex-shrink: 0; }
+    .overview-card.current .ov-num { color: #5eead4; background: rgba(20, 184, 166, 0.2); border-color: rgba(45, 212, 191, 0.4); }
+    .ov-title { font-size: 13px; font-weight: 600; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Print / Export PDF */
+    @media print {
+      @page { size: 1280px 720px; margin: 0; }
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      html, body { width: 1280px; height: auto; overflow: visible; background: #ffffff; }
+      .control-dock, .dock-restore-btn, .dock-toast, .overview-overlay { display: none !important; }
+      .presentation-viewport { display: block; width: 1280px; height: auto; padding: 0; }
+      .deck-scaler { width: 1280px; height: auto; transform: none !important; }
+      .slide {
+        position: relative !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        transform: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+        page-break-after: always;
+        break-after: page;
+      }
+      .anim-step, .anim-svg { opacity: 1 !important; transition: none !important; }
+      .anim-step { transform: none !important; }
+      .flow-dash { animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="presentation-viewport">
+    <div class="deck-scaler" id="deckScaler">
+      <!--
+      === SAMPLE SLIDE 1 (Minimalist Cover) ===
+      <section class="slide active" data-id="cover" data-title="封面：演示标题" style="justify-content: center; padding: 56px 96px;">
+        <h1 style="font-size: 52px; font-weight: 800; color: #ea380c; line-height: 1.2;">主标题</h1>
+        <div style="margin-top: 28px; font-size: 26px; font-weight: 600; color: #1d4ed8;">副标题</div>
+        <div style="margin-top: 84px; font-size: 22px; color: var(--ink-700);">汇报人：姓名 · 2026.01.01</div>
+        <div class="slide-footer-bar"><div class="slide-footer-progress"></div></div>
+      </section>
+
+      === SAMPLE SLIDE 2 (Header + Diagram + 3 Cards) ===
+      <section class="slide" data-id="architecture" data-title="01 · 核心架构">
+        <div class="slide-header">
+          <div class="slide-header-left">
+            <div class="eyebrow"><span class="eyebrow-dot"></span>01 · ARCHITECTURE</div>
+            <h2 class="slide-title">核心架构</h2>
+            <p class="slide-subtitle">一句话说明本页核心结论</p>
+          </div>
+          <div class="slide-badge">02 / 02</div>
+        </div>
+        <div class="slide-body" style="gap: 14px;">
+          <div class="diagram-frame" style="flex: 1;">
+            <span class="diagram-caption">FIG 1 · 架构示意</span>
+            <svg viewBox="0 0 1100 340" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+          <div class="grid-3">
+            <div class="card-white accent-blue"><div class="card-title">要点一</div><div class="card-text">简要说明</div></div>
+            <div class="card-white accent-teal"><div class="card-title">要点二</div><div class="card-text">简要说明</div></div>
+            <div class="card-white accent-violet"><div class="card-title">要点三</div><div class="card-text">简要说明</div></div>
+          </div>
+        </div>
+        <div class="slide-footer-bar"><div class="slide-footer-progress"></div></div>
+      </section>
+      -->
+    </div>
+  </main>
+
+  <nav class="control-dock" aria-label="Slide controls">
+    <button class="ctrl-btn" id="btnPrev" title="上一步 / 上一页 (←)">← 上一步</button>
+    <span class="ctrl-counter" id="slideCounter">01 / 01</span>
+    <span class="step-dots" id="stepDots" title="本页逐步展示进度"></span>
+    <button class="ctrl-btn" id="btnNext" title="下一步 / 下一页 (→ / Space)">下一步 →</button>
+    <span class="ctrl-sep"></span>
+    <button class="ctrl-btn" id="btnRevealAll" title="展开本页全部内容 (A)">展开本页 <span class="kbd-hint">A</span></button>
+    <button class="ctrl-btn active-toggle" id="btnToggleAnim" title="切换逐步动画模式 (M)">动画: 开 <span class="kbd-hint">M</span></button>
+    <span class="ctrl-sep"></span>
+    <button class="ctrl-btn" id="btnOverview" title="幻灯片总览 (G)">总览 <span class="kbd-hint">G</span></button>
+    <button class="ctrl-btn" id="btnFullscreen" title="全屏演示 (F)">全屏 <span class="kbd-hint">F</span></button>
+    <button class="ctrl-btn" id="btnHideDock" title="隐藏 / 显示底部控制栏 (H)">隐藏 <span class="kbd-hint">H</span></button>
+    <button class="ctrl-btn" id="btnPrint" title="打印 / 导出 PDF">导出 PDF</button>
+  </nav>
+  <button class="dock-restore-btn" id="btnRestoreDock" title="恢复控制栏 (H)">显示控制栏 (H)</button>
+  <div class="dock-toast" id="dockToast">已隐藏控制栏 · 按 H 恢复</div>
+
+  <div class="overview-overlay" id="overviewOverlay">
+    <div class="overview-top">
+      <div>
+        <div id="overviewHeading" style="font-size: 20px; font-weight: 700;">幻灯片目录总览</div>
+        <div style="font-size: 13px; color: #94a3b8; margin-top: 2px;">点击任意卡片快速跳转，按 Esc 或 G 键关闭 · ↑/↓ 整页切换 · H 隐藏/显示底栏</div>
+      </div>
+      <button class="ctrl-btn" id="btnCloseOverview" style="background: rgba(255,255,255,0.14); color: #ffffff; padding: 8px 16px;">关闭总览 ✕</button>
+    </div>
+    <div class="overview-grid" id="overviewGrid"></div>
+  </div>
+
+  <script>
+    (function () {
+      const scaler = document.getElementById('deckScaler');
+      const slides = Array.from(scaler.querySelectorAll('.slide'));
+      const counter = document.getElementById('slideCounter');
+      const stepDots = document.getElementById('stepDots');
+      const btnPrev = document.getElementById('btnPrev');
+      const btnNext = document.getElementById('btnNext');
+      const btnRevealAll = document.getElementById('btnRevealAll');
+      const btnToggleAnim = document.getElementById('btnToggleAnim');
+      const btnOverview = document.getElementById('btnOverview');
+      const btnCloseOverview = document.getElementById('btnCloseOverview');
+      const btnFullscreen = document.getElementById('btnFullscreen');
+      const btnHideDock = document.getElementById('btnHideDock');
+      const btnRestoreDock = document.getElementById('btnRestoreDock');
+      const dockToast = document.getElementById('dockToast');
+      const btnPrint = document.getElementById('btnPrint');
+      const overviewOverlay = document.getElementById('overviewOverlay');
+      const overviewGrid = document.getElementById('overviewGrid');
+      const overviewHeading = document.getElementById('overviewHeading');
+
+      if (overviewHeading) overviewHeading.textContent = `幻灯片目录总览（共 ${slides.length} 页）`;
+
+      let current = 0;
+      let currentStep = 0;
+      let animEnabled = true;
+      let toastTimer = null;
+
+      function pad2(n) { return String(n).padStart(2, '0'); }
+      function byId(id) { return scaler.querySelector(`.slide[data-id="${id}"]`); }
+
+      function tagStep(el, step, delayMs, isSvg) {
+        if (!el) return;
+        el.classList.add(isSvg ? 'anim-svg' : 'anim-step');
+        el.dataset.step = String(step);
+        if (delayMs) el.style.transitionDelay = `${delayMs}ms`;
+      }
+
+      function setupChoreography() {
+        scaler.querySelectorAll('svg path[stroke-dasharray][marker-end], svg line[stroke-dasharray][marker-end]').forEach((el) => {
+          el.classList.add('flow-dash');
+        });
+        // Prefer semantic data-id bindings over fragile numeric indices:
+        // const arch = byId('architecture');
+        // if (arch) arch.querySelectorAll('.grid-3 > .card-white').forEach((c, i) => tagStep(c, 1, i * 85, false));
+      }
+
+      function getMaxStep(slideIdx) {
+        const slide = slides[slideIdx];
+        if (!slide) return 0;
+        let max = 0;
+        slide.querySelectorAll('[data-step]').forEach((el) => {
+          const s = parseInt(el.dataset.step, 10);
+          if (s > max) max = s;
+        });
+        return max;
+      }
+
+      function applyStepState(slideIdx, step) {
+        const slide = slides[slideIdx];
+        if (!slide) return;
+        slide.querySelectorAll('[data-step]').forEach((el) => {
+          const s = parseInt(el.dataset.step, 10);
+          el.classList.toggle('revealed', !animEnabled || s <= step);
+        });
+      }
+
+      function updateDockUI() {
+        if (slides.length === 0) {
+          counter.textContent = '00 / 00';
+          stepDots.style.display = 'none';
+          btnPrev.disabled = true;
+          btnNext.disabled = true;
+          btnRevealAll.disabled = true;
+          return;
+        }
+        const maxStep = getMaxStep(current);
+        counter.textContent = `${pad2(current + 1)} / ${pad2(slides.length)}`;
+        stepDots.innerHTML = '';
+        if (animEnabled && maxStep > 0) {
+          for (let s = 1; s <= maxStep; s++) {
+            const dot = document.createElement('span');
+            dot.className = 'step-dot' + (s <= currentStep ? ' done' : (s === currentStep + 1 ? ' next' : ''));
+            stepDots.appendChild(dot);
+          }
+          stepDots.style.display = 'inline-flex';
+        } else {
+          stepDots.style.display = 'none';
+        }
+        btnPrev.disabled = current === 0 && (!animEnabled || currentStep === 0);
+        btnNext.disabled = current === slides.length - 1 && (!animEnabled || currentStep >= maxStep);
+        btnRevealAll.disabled = !animEnabled || currentStep >= maxStep;
+      }
+
+      function fitDeck() {
+        const dockHidden = document.body.classList.contains('dock-hidden');
+        const padX = dockHidden ? 24 : 36;
+        const padY = dockHidden ? 24 : 82;
+        const availW = Math.max(320, window.innerWidth - padX);
+        const availH = Math.max(240, window.innerHeight - padY);
+        const scale = Math.min(availW / 1280, availH / 720, 1.35);
+        scaler.style.transform = `scale(${scale})`;
+      }
+
+      function goToSlide(idx, startAtEnd) {
+        if (idx < 0 || idx >= slides.length) return;
+        const prevIdx = current;
+        const goingBack = idx < prevIdx;
+        if (prevIdx !== idx) {
+          slides.forEach((s) => s.classList.remove('exit-left', 'exit-right', 'from-left'));
+          const prevEl = slides[prevIdx];
+          const nextEl = slides[idx];
+          prevEl.classList.remove('active');
+          prevEl.classList.add(goingBack ? 'exit-right' : 'exit-left');
+          if (goingBack) nextEl.classList.add('from-left');
+          void nextEl.offsetWidth;
+          nextEl.classList.add('active');
+          nextEl.classList.remove('from-left');
+        }
+        current = idx;
+        currentStep = (!animEnabled || startAtEnd) ? getMaxStep(current) : 0;
+        applyStepState(current, currentStep);
+        history.replaceState(null, '', `#slide-${current + 1}`);
+        renderOverviewActive();
+        updateDockUI();
+      }
+
+      function nextStepOrSlide() {
+        if (slides.length === 0) return;
+        const maxStep = getMaxStep(current);
+        if (animEnabled && currentStep < maxStep) {
+          currentStep++;
+          applyStepState(current, currentStep);
+          updateDockUI();
+        } else if (current < slides.length - 1) {
+          goToSlide(current + 1, false);
+        }
+      }
+
+      function prevStepOrSlide() {
+        if (slides.length === 0) return;
+        if (animEnabled && currentStep > 0) {
+          currentStep--;
+          applyStepState(current, currentStep);
+          updateDockUI();
+        } else if (current > 0) {
+          goToSlide(current - 1, true);
+        }
+      }
+
+      function revealCurrentAll() {
+        if (slides.length === 0) return;
+        currentStep = getMaxStep(current);
+        applyStepState(current, currentStep);
+        updateDockUI();
+      }
+
+      function toggleAnimMode() {
+        animEnabled = !animEnabled;
+        document.body.classList.toggle('no-anim', !animEnabled);
+        btnToggleAnim.classList.toggle('active-toggle', animEnabled);
+        btnToggleAnim.innerHTML = animEnabled
+          ? '动画: 开 <span class="kbd-hint">M</span>'
+          : '动画: 关 <span class="kbd-hint">M</span>';
+        if (!animEnabled) currentStep = getMaxStep(current);
+        applyStepState(current, currentStep);
+        updateDockUI();
+      }
+
+      function cloneSlideForThumb(slide, idx) {
+        const clone = slide.cloneNode(true);
+        clone.classList.remove('active', 'from-left', 'exit-left', 'exit-right');
+        clone.querySelectorAll('.anim-step, .anim-svg, .flow-dash').forEach((el) => {
+          el.classList.remove('anim-step', 'anim-svg', 'revealed', 'flow-dash');
+          el.removeAttribute('data-step');
+          el.style.transitionDelay = '';
+        });
+        const prefix = `ov${idx}_`;
+        const idMap = new Map();
+        clone.querySelectorAll('[id]').forEach((el) => {
+          const oldId = el.getAttribute('id');
+          const newId = prefix + oldId;
+          idMap.set(oldId, newId);
+          el.setAttribute('id', newId);
+        });
+        if (idMap.size > 0) {
+          clone.querySelectorAll('*').forEach((el) => {
+            for (const attr of Array.from(el.attributes)) {
+              let val = attr.value;
+              if (val.includes('url(#')) {
+                val = val.replace(/url\(#([^)]+)\)/g, (m, id) => idMap.has(id) ? `url(#${idMap.get(id)})` : m);
+                el.setAttribute(attr.name, val);
+              } else if ((attr.name === 'href' || attr.name === 'xlink:href') && val.startsWith('#')) {
+                const refId = val.slice(1);
+                if (idMap.has(refId)) el.setAttribute(attr.name, '#' + idMap.get(refId));
+              }
+            }
+          });
+        }
+        return clone;
+      }
+
+      function scaleOverviewThumbs() {
+        overviewGrid.querySelectorAll('.ov-thumb-wrap').forEach((wrap) => {
+          const w = wrap.clientWidth;
+          if (w > 0) wrap.style.setProperty('--ov-scale', (w / 1280).toFixed(4));
+        });
+      }
+
+      function buildOverview() {
+        overviewGrid.innerHTML = '';
+        slides.forEach((slide, idx) => {
+          const card = document.createElement('div');
+          card.className = 'overview-card';
+          const thumbWrap = document.createElement('div');
+          thumbWrap.className = 'ov-thumb-wrap';
+          thumbWrap.appendChild(cloneSlideForThumb(slide, idx));
+          const meta = document.createElement('div');
+          meta.className = 'ov-meta';
+          const numSpan = document.createElement('span');
+          numSpan.className = 'ov-num';
+          numSpan.textContent = pad2(idx + 1);
+          const titleSpan = document.createElement('span');
+          titleSpan.className = 'ov-title';
+          titleSpan.textContent = slide.dataset.title || `第 ${idx + 1} 页`;
+          meta.appendChild(numSpan);
+          meta.appendChild(titleSpan);
+          card.appendChild(thumbWrap);
+          card.appendChild(meta);
+          card.addEventListener('click', () => { goToSlide(idx, false); toggleOverview(false); });
+          overviewGrid.appendChild(card);
+        });
+      }
+
+      function renderOverviewActive() {
+        overviewGrid.querySelectorAll('.overview-card').forEach((c, i) => c.classList.toggle('current', i === current));
+      }
+
+      function toggleOverview(force) {
+        const open = typeof force === 'boolean' ? force : !overviewOverlay.classList.contains('open');
+        overviewOverlay.classList.toggle('open', open);
+        if (open) {
+          renderOverviewActive();
+          requestAnimationFrame(scaleOverviewThumbs);
+        }
+      }
+
+      function updateFullscreenUI() {
+        const isFs = Boolean(document.fullscreenElement);
+        btnFullscreen.innerHTML = isFs
+          ? '退出全屏 <span class="kbd-hint">F</span>'
+          : '全屏 <span class="kbd-hint">F</span>';
+        fitDeck();
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+        else document.exitFullscreen?.().catch(() => {});
+      }
+
+      function toggleDock() {
+        const hidden = document.body.classList.toggle('dock-hidden');
+        fitDeck();
+        if (dockToast) {
+          clearTimeout(toastTimer);
+          if (hidden) {
+            dockToast.classList.add('show');
+            toastTimer = setTimeout(() => dockToast.classList.remove('show'), 1800);
+          } else {
+            dockToast.classList.remove('show');
+          }
+        }
+      }
+
+      btnPrev.addEventListener('click', prevStepOrSlide);
+      btnNext.addEventListener('click', nextStepOrSlide);
+      btnRevealAll.addEventListener('click', revealCurrentAll);
+      btnToggleAnim.addEventListener('click', toggleAnimMode);
+      btnOverview.addEventListener('click', () => toggleOverview());
+      btnCloseOverview.addEventListener('click', () => toggleOverview(false));
+      btnFullscreen.addEventListener('click', toggleFullscreen);
+      btnHideDock.addEventListener('click', toggleDock);
+      btnRestoreDock.addEventListener('click', toggleDock);
+      btnPrint.addEventListener('click', () => window.print());
+      document.addEventListener('fullscreenchange', updateFullscreenUI);
+
+      overviewOverlay.addEventListener('click', (e) => { if (e.target === overviewOverlay) toggleOverview(false); });
+
+      scaler.addEventListener('click', (e) => {
+        if (overviewOverlay.classList.contains('open')) return;
+        if (e.target.closest('a, button, input, select, textarea, video, audio, summary, [data-no-advance]')) return;
+        if (window.getSelection && window.getSelection().toString()) return;
+        nextStepOrSlide();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+
+        if (e.key === 'Escape') { toggleOverview(false); return; }
+        if (e.key === 'g' || e.key === 'G') { e.preventDefault(); toggleOverview(); return; }
+        if (overviewOverlay.classList.contains('open')) return;
+
+        if (e.key === 'a' || e.key === 'A') { e.preventDefault(); revealCurrentAll(); }
+        else if (e.key === 'm' || e.key === 'M') { e.preventDefault(); toggleAnimMode(); }
+        else if (e.key === 'ArrowDown' || (e.key === 'ArrowRight' && e.shiftKey)) { e.preventDefault(); goToSlide(current + 1, false); }
+        else if (e.key === 'ArrowUp' || (e.key === 'ArrowLeft' && e.shiftKey)) { e.preventDefault(); goToSlide(current - 1, true); }
+        else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); nextStepOrSlide(); }
+        else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prevStepOrSlide(); }
+        else if (e.key === 'Home') { e.preventDefault(); goToSlide(0, false); }
+        else if (e.key === 'End') { e.preventDefault(); goToSlide(slides.length - 1, false); }
+        else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFullscreen(); }
+        else if (e.key === 'h' || e.key === 'H') { e.preventDefault(); toggleDock(); }
+      });
+
+      let touchStartX = null;
+      document.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
+      document.addEventListener('touchend', (e) => {
+        if (touchStartX === null) return;
+        const dx = e.changedTouches[0].screenX - touchStartX;
+        if (Math.abs(dx) > 48) dx < 0 ? nextStepOrSlide() : prevStepOrSlide();
+        touchStartX = null;
+      }, { passive: true });
+
+      window.addEventListener('resize', () => {
+        fitDeck();
+        if (overviewOverlay.classList.contains('open')) scaleOverviewThumbs();
+      });
+
+      // Auto-sync footer progress bar widths
+      slides.forEach((s, idx) => {
+        const bar = s.querySelector('.slide-footer-progress');
+        if (bar) bar.style.width = `${(((idx + 1) / slides.length) * 100).toFixed(2)}%`;
+      });
+
+      // Run choreography BEFORE building overview clones so clones cleanly strip step classes
+      setupChoreography();
+      buildOverview();
+
+      if (slides.length > 0) {
+        const match = window.location.hash.match(/^#slide-(\d+)$/);
+        const initIdx = match ? Math.max(0, Math.min(slides.length - 1, parseInt(match[1], 10) - 1)) : 0;
+        slides.forEach((s, i) => s.classList.toggle('active', i === initIdx));
+        current = initIdx;
+        currentStep = 0;
+        applyStepState(current, currentStep);
+        renderOverviewActive();
+      }
+      updateDockUI();
+      fitDeck();
+    })();
+  </script>
+</body>
+</html>
